@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Opdrachtenspel</title>
+  <style>
+    :root { color-scheme: light; --ink:#17243a; --muted:#64748b; --paper:#f4f6fb; --accent:#5b55d9; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,Segoe UI,sans-serif; display:flex; justify-content:center; padding:24px 14px; }
+    main { width:min(100%,520px); }
+    .card { background:white; border-radius:22px; padding:24px; box-shadow:0 12px 35px #17243a12; margin:12px 0; }
+    h1 { font-size:clamp(28px,7vw,40px); margin:0 0 8px; text-align:center; }
+    h2 { margin:0 0 10px; }
+    p { line-height:1.5; color:var(--muted); }
+    .center { text-align:center }
+    button, input { width:100%; border-radius:13px; padding:15px 16px; font:inherit; }
+    button { border:0; background:var(--accent); color:white; font-weight:750; cursor:pointer; margin-top:10px; }
+    button.secondary { background:#e9e9ff; color:#37318e; }
+    button:disabled { opacity:.5; cursor:not-allowed }
+    input { border:1px solid #d8deea; margin-top:8px; }
+    .task { background:#202d43; color:white; border-radius:18px; padding:28px 20px; font-size:clamp(23px,6vw,32px); font-weight:800; text-align:center; line-height:1.25; margin:18px 0; }
+    .counter { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; }
+    .hidden { display:none !important }
+    .note { font-size:13px; color:var(--muted); }
+    .code { font-size:28px; font-weight:850; letter-spacing:5px; text-align:center; padding:12px; background:#f0f1ff; border-radius:12px; }
+    .error { color:#b42318; font-size:14px; }
+    .success { color:#087443; font-size:14px; }
+    footer { text-align:center; font-size:12px; color:var(--muted); padding:12px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card center">
+    <h1>🎲 Opdrachten!</h1>
+    <p>Scan, trek een opdracht en laat de slappe lach beginnen.</p>
+  </section>
+
+  <section id="setup" class="card">
+    <h2>Nieuw spel starten</h2>
+    <p>Maak een nieuwe spelgroep met 100 opdrachten. Deel daarna de spelcode met de andere spelers, zodat iedereen dezelfde voortgang ziet.</p>
+    <button id="newGame">Nieuw spel starten</button>
+    <hr style="border:0;border-top:1px solid #edf0f5;margin:22px 0">
+    <h2>Meedoen met een bestaande groep</h2>
+    <p>Vul de 6-cijferige spelcode in die de groep heeft gedeeld.</p>
+    <input id="joinCode" inputmode="numeric" maxlength="6" placeholder="Bijv. 482193">
+    <button class="secondary" id="joinGame">Meedoen met spel</button>
+    <p id="setupMsg" class="error"></p>
+  </section>
+
+  <section id="game" class="card hidden">
+    <div class="counter"><span>Spelcode: <strong id="gameCode"></strong></span><span id="remaining">100 over</span></div>
+    <div id="task" class="task">Klaar voor een opdracht?</div>
+    <p id="gameMsg" class="center"></p>
+    <button id="drawTask">Geef mij een opdracht!</button>
+    <button class="secondary" id="copyCode">Kopieer spelcode</button>
+    <button class="secondary" id="leaveGame">Terug naar start</button>
+    <p class="note center">Iedere getrokken opdracht wordt voor deze spelgroep als gebruikt opgeslagen.</p>
+  </section>
+  <footer>Een gratis te hosten spelprototype</footer>
+</main>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// Vul deze twee waarden in nadat je je gratis Supabase-project hebt aangemaakt.
+const SUPABASE_URL = 'https://cvhvgdlvqyizkhwdrrcr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_wk4gTOcVmheoBjgrJ9gnOQ_GYT7oVh4';
+
+const tasks = [
+"Praat de komende minuut alsof je een chique nieuwslezer bent.",
+"Doe alsof je een kat bent die net een komkommer heeft gezien.",
+"Zing je naam alsof je auditie doet voor een musical.",
+"Loop tien seconden alsof je schoenen van elastiek zijn.",
+"Geef een dramatische overwinningsspeech voor het winnen van een koekje.",
+"Praat 30 seconden met een overdreven robotstem.",
+"Beeld een kip uit die denkt dat ze een pinguïn is.",
+"Vertel het weerbericht voor de planeet Mars.",
+"Doe alsof je op een onzichtbare banaan uitglijdt.",
+"Probeer iemand aan het lachen te maken zonder geluid te maken.",
+"Dans alsof de vloer van hete lava is.",
+"Verzin ter plekke een reclameslogan voor een stinkende sok.",
+"Zeg drie keer snel achter elkaar: 'zeven zotte zwanen'.",
+"Beeld een boze peuter uit die zijn toetje niet krijgt.",
+"Praat alsof je mond vol marshmallows zit.",
+"Zing 'Lang zal je leven' alsof je een opera-ster bent.",
+"Geef een stoel een liefdevolle peptalk.",
+"Loop als een model over een denkbeeldige catwalk.",
+"Vertel een spannend verhaal over een verdwaalde gehaktbal.",
+"Maak een overwinningsdans van precies vijf seconden.",
+"Doe alsof je een hond bent die zijn eigen staart probeert te vangen.",
+"Praat de volgende beurt met een piepstem.",
+"Beeld uit dat je op een legoblokje stapt.",
+"Verzin een nieuwe dansmove en geef die een naam.",
+"Geef een sportcommentaar bij iemand die een glas water pakt.",
+"Probeer je elleboog aan te raken met je tong.",
+"Zeg het alfabet alsof je heel erg moe bent.",
+"Speel een dramatische scène waarin je sok kwijt is.",
+"Maak het geluid van drie verschillende boerderijdieren.",
+"Vertel waarom jij de beste aardappel ter wereld zou zijn.",
+"Doe alsof je een beroemdheid bent op de rode loper.",
+"Praat 20 seconden alsof je onder water zit.",
+"Beeld een mug uit die op zoek is naar een snack.",
+"Maak een selfie-gezicht zonder je telefoon te gebruiken.",
+"Zeg een compliment tegen de persoon links van je als een middeleeuwse ridder.",
+"Loop als een pinguïn naar de andere kant van de kamer.",
+"Verzin een rap over een boterham met kaas.",
+"Speel een chef-kok die een rampzalige soep presenteert.",
+"Probeer vijf seconden niet te knipperen.",
+"Beeld uit dat je een ballon bent die langzaam leegloopt.",
+"Vertel een mop alsof het de belangrijkste mededeling ooit is.",
+"Doe alsof je een geheim agent bent die een lepel onderzoekt.",
+"Praat alsof je een boze eend bent.",
+"Maak een standbeeld van jezelf en houd het tien seconden vol.",
+"Geef een denkbeeldige kat een sollicitatiegesprek.",
+"Zing een willekeurige zin alsof je in een boyband zit.",
+"Beeld uit dat je op een heel koude wc-bril gaat zitten.",
+"Verzin een nieuwe feestdag en leg uit hoe je die viert.",
+"Doe alsof je een piraat bent die zijn afstandsbediening kwijt is.",
+"Geef een dramatische kus aan je eigen hand.",
+"Praat 30 seconden met een zwaar overdreven accent naar keuze.",
+"Maak een geluid alsof je een oude deur bent.",
+"Beeld uit dat je een slak bent die haast heeft.",
+"Vertel wat je zou doen als je één dag een broodrooster was.",
+"Probeer een onzichtbare vlieg uit de lucht te vangen.",
+"Doe een overwinningskreet alsof je de loterij hebt gewonnen.",
+"Verkoop een denkbeeldige steen alsof het een luxe product is.",
+"Praat alsof je net wakker bent geworden uit een winterslaap.",
+"Maak een hartje met je armen en geef iedereen een luchtkus.",
+"Beeld een chagrijnige flamingo uit.",
+"Zeg je volgende zin alsof je een geheim verklapt.",
+"Geef een Oscar-speech voor je beste prestatie: uit bed komen.",
+"Doe alsof je een robot bent met een lege batterij.",
+"Maak een reclame voor onzichtbare tandpasta.",
+"Vertel een sprookje waarin de slechterik een broccoli is.",
+"Dans vijf seconden zonder je voeten te bewegen.",
+"Praat alsof je een sportverslaggever bent bij een slakkenrace.",
+"Beeld uit dat je een taart bent die in de oven staat.",
+"Geef een denkbeeldige plant een motiverende toespraak.",
+"Zeg 'ik ben een komkommer' op drie verschillende emoties.",
+"Loop alsof je op de maan bent.",
+"Maak een dramatische entree alsof iedereen op jou wacht.",
+"Verzin een geheim handgebaar voor jullie groep.",
+"Beeld uit dat je een vogel bent die niet kan landen.",
+"Praat alsof je een superheld bent met een heel nutteloze kracht.",
+"Vertel waarom een lepel beter is dan een vork.",
+"Maak een mini-lippen-synchronisatie op een liedje naar keuze.",
+"Doe alsof je een spook bent dat bang is in het donker.",
+"Geef een denkbeeldige plant een naam en stel hem voor.",
+"Beeld uit dat je een octopus bent die leert fietsen.",
+"Zeg een tongbreker zo snel als je kunt.",
+"Maak een dramatische scène over een gevallen kruimel.",
+"Praat alsof je een chique ober bent in een snackbar.",
+"Doe alsof je een wc-rol bent die bijna op is.",
+"Verzin een nieuwe bijnaam voor jezelf en gebruik die de rest van de ronde.",
+"Beeld een kip uit die een ei kwijt is.",
+"Geef een denkbeeldige prijsuitreiking voor de beste bankhanger.",
+"Maak een geluid alsof je een raceauto bent die niet wil starten.",
+"Vertel een geheim aan een voorwerp in de kamer.",
+"Dans alsof je op een bruiloft bent en je favoriete nummer begint.",
+"Beeld uit dat je een goudvis bent met grootheidswaan.",
+"Praat 20 seconden alsof je een tekenfilmfiguur bent.",
+"Verzin een rap van twee regels over je rechterbuur.",
+"Probeer een lach te onderdrukken terwijl je heel serieus kijkt.",
+"Geef een denkbeeldige banaan een naam en een levensverhaal.",
+"Speel een weerman die voorspelt dat het gehaktballen gaat regenen.",
+"Maak een buiging alsof je net een wereldtournee hebt afgerond.",
+"Beeld uit dat je een heel verlegen leeuw bent.",
+"Vertel in tien seconden waarom jouw sokken beroemd moeten worden.",
+"Zeg 'fijne dag' alsof je afscheid neemt in een dramatische film.",
+"Maak een gekke groepsgroet en leer die aan de rest."
+];
+
+const $ = id => document.getElementById(id);
+let supabase = null;
+let activeGame = null;
+
+function configured() {
+  return !SUPABASE_URL.startsWith('VUL_HIER') && !SUPABASE_ANON_KEY.startsWith('VUL_HIER');
+}
+function showSetup(message='') {
+  $('setup').classList.remove('hidden');
+  $('game').classList.add('hidden');
+  $('setupMsg').textContent = message;
+}
+function showGame(game) {
+  activeGame = game;
+  $('setup').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('gameCode').textContent = game.code;
+  updateRemaining(game.used_tasks.length);
+}
+function updateRemaining(used) {
+  $('remaining').textContent = `${100-used} van 100 over`;
+  if (used >= 100) {
+    $('task').textContent = '🎉 Alle 100 opdrachten zijn geweest!';
+    $('drawTask').disabled = true;
+    $('gameMsg').textContent = 'Start een nieuw spel voor een verse reeks.';
+  } else {
+    $('drawTask').disabled = false;
+  }
+}
+function makeCode() { return String(Math.floor(100000 + Math.random()*900000)); }
+
+async function createGame() {
+  if (!supabase) return showSetup('De database is nog niet ingesteld. Volg eerst de README-instructies.');
+  $('newGame').disabled = true;
+  try {
+    let code, result;
+    for (let tries=0; tries<8; tries++) {
+      code = makeCode();
+      result = await supabase.from('game_groups').insert({code, used_tasks: []}).select().single();
+      if (!result.error) break;
+      if (!String(result.error.message).toLowerCase().includes('duplicate')) throw result.error;
+    }
+    if (result.error) throw result.error;
+    showGame(result.data);
+    $('task').textContent = 'Je spelgroep is aangemaakt. Deel de spelcode met de andere spelers.';
+    $('gameMsg').textContent = 'Iedereen gebruikt dezelfde code om mee te spelen.';
+  } catch(e) { showSetup('Aanmaken lukte niet: '+e.message); }
+  finally { $('newGame').disabled = false; }
+}
+
+async function joinGame() {
+  if (!supabase) return showSetup('De database is nog niet ingesteld. Volg eerst de README-instructies.');
+  const code = $('joinCode').value.trim();
+  if (!/^\d{6}$/.test(code)) return showSetup('Vul een geldige code van 6 cijfers in.');
+  const {data,error} = await supabase.from('game_groups').select('*').eq('code',code).maybeSingle();
+  if (error || !data) return showSetup('Deze spelcode is niet gevonden. Controleer de code.');
+  showGame(data);
+  $('task').textContent = 'Je doet mee met de groep!';
+  $('gameMsg').textContent = 'De volgende opdracht wordt gedeeld met iedereen in deze groep.';
+}
+
+async function drawTask() {
+  if (!activeGame) return;
+  $('drawTask').disabled = true;
+  const {data,error} = await supabase.rpc('draw_task', {group_code: activeGame.code, total_tasks: tasks.length});
+  if (error) {
+    $('gameMsg').textContent = 'Er ging iets mis: '+error.message;
+    $('drawTask').disabled = false; return;
+  }
+  activeGame.used_tasks = data.used_tasks;
+  $('task').textContent = tasks[data.task_index];
+  $('gameMsg').textContent = `Opdracht ${data.used_tasks.length} van 100`;
+  updateRemaining(data.used_tasks.length);
+  if (data.used_tasks.length < 100) $('drawTask').disabled = false;
+}
+
+$('newGame').addEventListener('click', createGame);
+$('joinGame').addEventListener('click', joinGame);
+$('drawTask').addEventListener('click', drawTask);
+$('leaveGame').addEventListener('click', () => { activeGame=null; showSetup(); });
+$('copyCode').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(activeGame.code); $('gameMsg').textContent='Spelcode gekopieerd!'; }
+  catch { $('gameMsg').textContent='Je spelcode is: '+activeGame.code; }
+});
+
+if (configured()) {
+  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+} else {
+  $('setupMsg').textContent = 'Bijna klaar! Stel eerst de gratis database in met de stappen in README-NL.txt.';
+  $('newGame').addEventListener('click', () => showSetup('De database-instellingen ontbreken nog.'));
+  $('joinGame').addEventListener('click', () => showSetup('De database-instellingen ontbreken nog.'));
+}
+</script>
+</body>
+</html>
