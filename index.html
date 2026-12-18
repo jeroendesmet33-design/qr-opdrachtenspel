@@ -61,10 +61,10 @@ input{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px soli
 </main>
 
 <script>
-const SUPABASE_URL = "https://cvhvgdlvqyizkhwdrrcr.supabase.co";
+const SUPABASE_URL = "https://cvhvgdlvqyizkhwdrrcr.db.co";
 const SUPABASE_KEY = "sb_publishable_wk4gTOcVmheoBjJ9gnOQ_GYT7oVh4";
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let activeGame = null;
 
@@ -137,7 +137,7 @@ function startGame(){
 async function refreshStats(){
   if(!activeGame)return;
 
-  const {data,error}=await supabase.rpc("get_task_stats",{
+  const {data,error}=await db.rpc("get_task_stats",{
     group_code:activeGame.code
   });
 
@@ -160,7 +160,7 @@ async function drawTask(){
   const button=document.getElementById("drawButton");
   button.disabled=true;
 
-  const {data,error}=await supabase.rpc("draw_task",{
+  const {data,error}=await db.rpc("draw_task",{
     group_code:activeGame.code,
     total_tasks:100
   });
@@ -185,7 +185,7 @@ async function adminLogin(){
   const email=document.getElementById("adminEmail").value.trim();
   const password=document.getElementById("adminPassword").value;
 
-  const {data,error}=await supabase.auth.signInWithPassword({
+  const {data,error}=await db.auth.signInWithPassword({
     email,password
   });
 
@@ -199,7 +199,7 @@ async function adminLogin(){
                 data.user?.app_metadata?.is_admin==="true";
 
   if(!isAdmin){
-    await supabase.auth.signOut();
+    await db.auth.signOut();
     document.getElementById("loginMessage").textContent=
       "Dit account heeft geen beheerdersrechten.";
     return;
@@ -239,7 +239,7 @@ async function uploadTasks(){
 
     message.textContent="Bezig met uploaden...";
 
-    const {data,error}=await supabase.rpc("replace_tasks",{
+    const {data,error}=await db.rpc("replace_tasks",{
       new_tasks:tasks
     });
 
@@ -259,7 +259,7 @@ async function uploadTasks(){
 }
 
 async function adminLogout(){
-  await supabase.auth.signOut();
+  await db.auth.signOut();
   goHome();
 }
 </script>
