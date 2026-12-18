@@ -2,374 +2,266 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Opdrachtenspel</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f2f4f8;
-      margin: 0;
-      padding: 20px;
-      color: #202536;
-    }
-    main {
-      max-width: 520px;
-      margin: 30px auto;
-      background: white;
-      padding: 25px;
-      border-radius: 16px;
-      box-shadow: 0 4px 18px #00000012;
-    }
-    h1, h2 { text-align: center; }
-    button, input {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 13px;
-      margin: 7px 0;
-      border-radius: 9px;
-      font-size: 16px;
-    }
-    button {
-      border: 0;
-      background: #315ee8;
-      color: white;
-      cursor: pointer;
-      font-weight: bold;
-    }
-    button.secondary { background: #596579; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    input { border: 1px solid #ccd1dc; }
-    .hidden { display: none; }
-    .task {
-      background: #eef2ff;
-      border-radius: 12px;
-      padding: 22px;
-      margin: 18px 0;
-      text-align: center;
-      font-size: 21px;
-      line-height: 1.4;
-    }
-    .muted { color: #697386; text-align: center; }
-    .code {
-      font-size: 30px;
-      font-weight: bold;
-      letter-spacing: 5px;
-      text-align: center;
-      margin: 15px;
-    }
-    .message { margin: 12px 0; text-align: center; }
-    hr { border: 0; border-top: 1px solid #e5e7eb; margin: 25px 0; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Opdrachtenspel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f2f4f8;margin:0;padding:24px;color:#222}
+main{max-width:520px;margin:30px auto;background:white;padding:25px;border-radius:16px;box-shadow:0 3px 15px #0001}
+h1{text-align:center}
+button{background:#315bd6;color:white;border:0;border-radius:9px;padding:13px 18px;margin:7px 0;width:100%;font-size:16px;cursor:pointer}
+button.secondary{background:#666}
+input{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #bbb;border-radius:8px}
+.task{font-size:23px;font-weight:bold;text-align:center;padding:25px 5px}
+.hidden{display:none}
+.info{text-align:center;color:#555}
+.small{font-size:13px;color:#666}
+</style>
 </head>
 <body>
 <main>
-  <h1>🎲 Opdrachtenspel</h1>
+<h1>🎲 QR Opdrachtenspel</h1>
 
-  <section id="home">
-    <p class="muted">Speel samen en ontdek steeds een nieuwe opdracht!</p>
-    <button onclick="newGame()">Nieuw spel starten</button>
-    <button class="secondary" onclick="showJoin()">Meedoen met een spel</button>
-    <hr>
-    <button class="secondary" onclick="showAdmin()">Beheer opdrachten</button>
-  </section>
+<section id="home">
+<p class="info">Welkom! Kies hieronder wat je wilt doen.</p>
+<button onclick="newGame()">Nieuw spel starten</button>
+<input id="joinCode" placeholder="Vul de 6-cijferige spelcode in" maxlength="6">
+<button onclick="joinGame()">Meedoen met een spel</button>
+<button class="secondary" onclick="showAdminLogin()">Beheer opdrachten</button>
+</section>
 
-  <section id="joinSection" class="hidden">
-    <h2>Meedoen met een spel</h2>
-    <input id="joinCode" placeholder="Vul de 6-cijferige code in" maxlength="6" inputmode="numeric">
-    <button onclick="joinGame()">Meedoen</button>
-    <button class="secondary" onclick="goHome()">Terug</button>
-    <p id="joinMessage" class="message"></p>
-  </section>
+<section id="game" class="hidden">
+<h2 id="gameTitle">Jouw spel</h2>
+<p class="info">Spelcode: <strong id="shownCode"></strong></p>
+<p class="info" id="progress"></p>
+<div class="task" id="taskText">Klaar voor een opdracht?</div>
+<button id="drawButton" onclick="drawTask()">Trek een opdracht</button>
+<button class="secondary" onclick="goHome()">Terug naar start</button>
+</section>
 
-  <section id="gameSection" class="hidden">
-    <h2>Jullie spel</h2>
-    <p class="muted">Deel deze code met de andere spelers:</p>
-    <div class="code" id="gameCode"></div>
-    <p class="muted" id="progress"></p>
-    <div class="task" id="taskText">Druk op de knop om een opdracht te trekken.</div>
-    <button id="drawButton" onclick="drawTask()">Trek een opdracht</button>
-    <button class="secondary" onclick="goHome()">Terug naar begin</button>
-    <p id="gameMessage" class="message"></p>
-  </section>
+<section id="adminLogin" class="hidden">
+<h2>Beheerder inloggen</h2>
+<input id="adminEmail" type="email" placeholder="E-mailadres">
+<input id="adminPassword" type="password" placeholder="Wachtwoord">
+<button onclick="adminLogin()">Inloggen</button>
+<button class="secondary" onclick="goHome()">Terug</button>
+<p id="loginMessage" class="info"></p>
+</section>
 
-  <section id="adminSection" class="hidden">
-    <h2>Beheer opdrachten</h2>
-
-    <div id="loginPanel">
-      <p class="muted">Log in met je beheerdersaccount.</p>
-      <input id="email" type="email" placeholder="E-mailadres">
-      <input id="password" type="password" placeholder="Wachtwoord">
-      <button onclick="adminLogin()">Inloggen</button>
-    </div>
-
-    <div id="uploadPanel" class="hidden">
-      <p>Je bent ingelogd als beheerder.</p>
-      <p>Kies een Excel- of CSV-bestand. De opdrachten moeten in de eerste kolom staan.</p>
-      <input id="excelFile" type="file" accept=".xlsx,.xls,.csv">
-      <button onclick="uploadTasks()">Opdrachten vervangen</button>
-      <p id="uploadMessage" class="message"></p>
-      <button class="secondary" onclick="adminLogout()">Uitloggen</button>
-    </div>
-
-    <button class="secondary" onclick="goHome()">Terug</button>
-    <p id="adminMessage" class="message"></p>
-  </section>
+<section id="admin" class="hidden">
+<h2>Opdrachten beheren</h2>
+<p>Upload een Excel- of CSV-bestand. De opdrachten staan in de eerste kolom. De nieuwe lijst vervangt de oude lijst volledig.</p>
+<input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
+<button onclick="uploadTasks()">Opdrachten vervangen</button>
+<p id="uploadMessage" class="info"></p>
+<button class="secondary" onclick="adminLogout()">Uitloggen</button>
+</section>
 </main>
 
 <script>
-  const SUPABASE_URL = "https://cvhvgdlvqyizkhwdrrcr.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_wk4gTOcVmheoBjJ9gnOQ_GYT7oVh4";
+const SUPABASE_URL = "https://cvhvgdlvqyizkhwdrrcr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_wk4gTOcVmheoBjJ9gnOQ_GYT7oVh4";
 
-  const supabase = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  let activeGame = null;
+let activeGame = null;
 
-  function showSection(id) {
-    ["home", "joinSection", "gameSection", "adminSection"].forEach(section => {
-      document.getElementById(section).classList.add("hidden");
-    });
-    document.getElementById(id).classList.remove("hidden");
+function showSection(id){
+  ["home","game","adminLogin","admin"].forEach(s=>{
+    document.getElementById(s).classList.add("hidden");
+  });
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function goHome(){
+  activeGame=null;
+  showSection("home");
+}
+
+function showAdminLogin(){
+  document.getElementById("loginMessage").textContent="";
+  showSection("adminLogin");
+}
+
+function makeCode(){
+  return String(Math.floor(100000+Math.random()*900000));
+}
+
+async function newGame(){
+  const code=makeCode();
+  const {data,error}=await supabase
+    .from("game_groups")
+    .insert({code:code,used_tasks:[]})
+    .select()
+    .single();
+
+  if(error){
+    alert("Nieuw spel starten is niet gelukt: "+error.message);
+    return;
+  }
+  activeGame=data;
+  startGame();
+}
+
+async function joinGame(){
+  const code=document.getElementById("joinCode").value.trim();
+  if(!/^\d{6}$/.test(code)){
+    alert("Vul een geldige code van 6 cijfers in.");
+    return;
   }
 
-  function goHome() {
-    showSection("home");
+  const {data,error}=await supabase
+    .from("game_groups")
+    .select("*")
+    .eq("code",code)
+    .maybeSingle();
+
+  if(error || !data){
+    alert("Deze spelcode is niet gevonden.");
+    return;
   }
 
-  function showJoin() {
-    document.getElementById("joinMessage").textContent = "";
-    showSection("joinSection");
+  activeGame=data;
+  startGame();
+}
+
+function startGame(){
+  document.getElementById("shownCode").textContent=activeGame.code;
+  document.getElementById("taskText").textContent="Klaar voor een opdracht?";
+  showSection("game");
+  refreshStats();
+}
+
+async function refreshStats(){
+  if(!activeGame)return;
+
+  const {data,error}=await supabase.rpc("get_task_stats",{
+    group_code:activeGame.code
+  });
+
+  if(error){
+    document.getElementById("progress").textContent="";
+    console.error(error);
+    return;
   }
 
-  async function newGame() {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+  document.getElementById("progress").textContent=
+    data.remaining_tasks+" van de "+data.total_tasks+" opdrachten over.";
 
-    const { data, error } = await supabase
-      .from("game_groups")
-      .insert([{ code: code, used_tasks: [] }])
-      .select()
-      .single();
+  document.getElementById("drawButton").disabled=
+    data.remaining_tasks<=0;
+}
 
-    if (error) {
-      alert("Het spel kon niet worden gestart. Probeer opnieuw.");
-      console.error(error);
-      return;
-    }
+async function drawTask(){
+  if(!activeGame)return;
 
-    activeGame = data;
-    await openGame();
+  const button=document.getElementById("drawButton");
+  button.disabled=true;
+
+  const {data,error}=await supabase.rpc("draw_task",{
+    group_code:activeGame.code,
+    total_tasks:100
+  });
+
+  if(error){
+    alert("Opdracht ophalen is niet gelukt: "+error.message);
+    button.disabled=false;
+    return;
   }
 
-  async function joinGame() {
-    const code = document.getElementById("joinCode").value.trim();
-
-    if (!/^\d{6}$/.test(code)) {
-      document.getElementById("joinMessage").textContent =
-        "Vul een geldige code van 6 cijfers in.";
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from("game_groups")
-      .select("*")
-      .eq("code", code)
-      .maybeSingle();
-
-    if (error || !data) {
-      document.getElementById("joinMessage").textContent =
-        "Deze spelcode is niet gevonden.";
-      return;
-    }
-
-    activeGame = data;
-    await openGame();
+  if(!data || !data.task_text){
+    document.getElementById("taskText").textContent=
+      "Alle opdrachten zijn op! 🎉";
+  }else{
+    document.getElementById("taskText").textContent=data.task_text;
   }
 
-  async function openGame() {
-    showSection("gameSection");
-    document.getElementById("gameCode").textContent = activeGame.code;
-    document.getElementById("taskText").textContent =
-      "Druk op de knop om een opdracht te trekken.";
-    document.getElementById("gameMessage").textContent = "";
-    await refreshStats();
+  await refreshStats();
+}
+
+async function adminLogin(){
+  const email=document.getElementById("adminEmail").value.trim();
+  const password=document.getElementById("adminPassword").value;
+
+  const {data,error}=await supabase.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    document.getElementById("loginMessage").textContent=
+      "Inloggen mislukt. Controleer je gegevens.";
+    return;
   }
 
-  async function refreshStats() {
-    const { data, error } = await supabase.rpc("get_task_stats", {
-      group_code: activeGame ? activeGame.code : null
-    });
+  const isAdmin=data.user?.app_metadata?.is_admin===true ||
+                data.user?.app_metadata?.is_admin==="true";
 
-    if (error) {
-      console.error(error);
-      document.getElementById("progress").textContent =
-        "Voortgang kon niet worden opgehaald.";
-      return;
-    }
-
-    document.getElementById("progress").textContent =
-      data.remaining_tasks + " van de " + data.total_tasks +
-      " opdrachten over";
-
-    document.getElementById("drawButton").disabled =
-      data.remaining_tasks <= 0;
-
-    if (data.remaining_tasks <= 0) {
-      document.getElementById("taskText").textContent =
-        "Alle opdrachten zijn geweest! 🎉";
-    }
-  }
-
-  async function drawTask() {
-    const button = document.getElementById("drawButton");
-    button.disabled = true;
-
-    const { data, error } = await supabase.rpc("draw_task", {
-      group_code: activeGame.code,
-      total_tasks: 100
-    });
-
-    if (error) {
-      document.getElementById("gameMessage").textContent =
-        "Er ging iets mis. Probeer opnieuw.";
-      console.error(error);
-      button.disabled = false;
-      return;
-    }
-
-    if (!data || !data.task_text) {
-      document.getElementById("taskText").textContent =
-        "Alle opdrachten zijn geweest! 🎉";
-      document.getElementById("gameMessage").textContent =
-        "Start een nieuw spel voor een verse lijst.";
-      await refreshStats();
-      return;
-    }
-
-    document.getElementById("taskText").textContent = data.task_text;
-    document.getElementById("gameMessage").textContent = "";
-    await refreshStats();
-  }
-
-  function showAdmin() {
-    document.getElementById("adminMessage").textContent = "";
-    document.getElementById("uploadMessage").textContent = "";
-    showSection("adminSection");
-    checkAdminSession();
-  }
-
-  async function checkAdminSession() {
-    const { data } = await supabase.auth.getSession();
-    const session = data.session;
-
-    if (session && session.user.app_metadata &&
-        session.user.app_metadata.is_admin === true) {
-      document.getElementById("loginPanel").classList.add("hidden");
-      document.getElementById("uploadPanel").classList.remove("hidden");
-    } else {
-      document.getElementById("loginPanel").classList.remove("hidden");
-      document.getElementById("uploadPanel").classList.add("hidden");
-    }
-  }
-
-  async function adminLogin() {
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) {
-      document.getElementById("adminMessage").textContent =
-        "Inloggen is niet gelukt. Controleer je gegevens.";
-      return;
-    }
-
-    if (!data.user.app_metadata ||
-        data.user.app_metadata.is_admin !== true) {
-      await supabase.auth.signOut();
-      document.getElementById("adminMessage").textContent =
-        "Dit account heeft geen beheerdersrechten.";
-      return;
-    }
-
-    document.getElementById("adminMessage").textContent = "";
-    await checkAdminSession();
-  }
-
-  async function adminLogout() {
+  if(!isAdmin){
     await supabase.auth.signOut();
-    document.getElementById("loginPanel").classList.remove("hidden");
-    document.getElementById("uploadPanel").classList.add("hidden");
-    document.getElementById("password").value = "";
+    document.getElementById("loginMessage").textContent=
+      "Dit account heeft geen beheerdersrechten.";
+    return;
   }
 
-  async function uploadTasks() {
-    const fileInput = document.getElementById("excelFile");
-    const message = document.getElementById("uploadMessage");
-    const file = fileInput.files[0];
+  showSection("admin");
+}
 
-    if (!file) {
-      message.textContent = "Kies eerst een Excel- of CSV-bestand.";
+async function uploadTasks(){
+  const file=document.getElementById("excelFile").files[0];
+  const message=document.getElementById("uploadMessage");
+
+  if(!file){
+    message.textContent="Kies eerst een Excel- of CSV-bestand.";
+    return;
+  }
+
+  try{
+    const buffer=await file.arrayBuffer();
+    const workbook=XLSX.read(buffer,{type:"array"});
+    const sheet=workbook.Sheets[workbook.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1});
+
+    const tasks=rows
+      .map(row=>String(row[0]??"").trim())
+      .filter(text=>text.length>0);
+
+    if(tasks.length===0){
+      message.textContent="Geen opdrachten gevonden in de eerste kolom.";
       return;
     }
 
-    try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(firstSheet, {
-        header: 1,
-        defval: ""
-      });
+    if(!confirm(
+      "Je gaat "+tasks.length+" opdrachten uploaden. "+
+      "De oude opdrachten worden vervangen en alle spelgroepen worden gereset. Doorgaan?"
+    ))return;
 
-      const tasks = rows
-        .map(row => String(row[0] ?? "").trim())
-        .filter(value => value.length > 0);
+    message.textContent="Bezig met uploaden...";
 
-      if (tasks.length === 0) {
-        message.textContent = "Ik kan geen opdrachten vinden in de eerste kolom.";
-        return;
-      }
+    const {data,error}=await supabase.rpc("replace_tasks",{
+      new_tasks:tasks
+    });
 
-      const confirmed = confirm(
-        "Je gaat " + tasks.length +
-        " opdrachten uploaden. De huidige lijst wordt volledig vervangen " +
-        "en alle spelgroepen beginnen opnieuw. Doorgaan?"
-      );
-
-      if (!confirmed) return;
-
-      message.textContent = "Bezig met uploaden...";
-
-      const { data, error } = await supabase.rpc("replace_tasks", {
-        new_tasks: tasks
-      });
-
-      if (error) {
-        console.error(error);
-        message.textContent =
-          "Upload mislukt: " + error.message;
-        return;
-      }
-
-      message.textContent =
-        "Gelukt! " + data.tasks_added +
-        " opdrachten zijn geplaatst. Alle spelgroepen zijn gereset.";
-
-      fileInput.value = "";
-    } catch (error) {
-      console.error(error);
-      message.textContent =
-        "Het bestand kon niet worden gelezen. Controleer of het een Excel- of CSV-bestand is.";
+    if(error){
+      message.textContent="Upload mislukt: "+error.message;
+      return;
     }
+
+    message.textContent=
+      "Gelukt! "+tasks.length+
+      " opdrachten zijn geplaatst. Alle spelgroepen zijn gereset.";
+
+    document.getElementById("excelFile").value="";
+  }catch(error){
+    message.textContent="Bestand kon niet worden gelezen: "+error.message;
   }
+}
+
+async function adminLogout(){
+  await supabase.auth.signOut();
+  goHome();
+}
 </script>
 </body>
 </html>
