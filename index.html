@@ -24,6 +24,15 @@ input{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px soli
 <main>
 <h1>🎲 QR Opdrachtenspel</h1>
 
+
+<section id="resetPassword" class="hidden">
+  <h2>Nieuw wachtwoord instellen</h2>
+  <input id="newPassword" type="password" placeholder="Nieuw wachtwoord">
+  <button onclick="saveNewPassword()">Wachtwoord opslaan</button>
+  <p id="resetMessage"></p>
+</section>
+  
+  
 <section id="home">
 <p class="info">Welkom! Kies hieronder wat je wilt doen.</p>
 <button onclick="newGame()">Nieuw spel starten</button>
@@ -65,11 +74,18 @@ const SUPABASE_URL = "https://cvhvgdlvqyizkhwdrrcr.supabase.co";
 const SUPABASE_KEY = "sb_publishable_wk4gTOcVmheoBjJ9gnOQ_GYT7oVh4";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    showSection("resetPassword");
+  }
+});
+
 
 let activeGame = null;
 
 function showSection(id){
-  ["home","game","adminLogin","admin"].forEach(s=>{
+  ["home","game","adminLogin","admin", "resetPassword"].forEach(s=>{
     document.getElementById(s).classList.add("hidden");
   });
   document.getElementById(id).classList.remove("hidden");
@@ -194,6 +210,29 @@ async function adminLogin(){
       "Inloggen mislukt. Controleer je gegevens.";
     return;
   }
+
+  
+async function saveNewPassword() {
+  const password = document.getElementById("newPassword").value;
+  const message = document.getElementById("resetMessage");
+
+  if (password.length < 8) {
+    message.textContent = "Gebruik minimaal 8 tekens.";
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({
+    password: password
+  });
+
+  if (error) {
+    message.textContent = "Fout: " + error.message;
+    return;
+  }
+
+  message.textContent = "Wachtwoord opgeslagen! Je kunt nu inloggen.";
+  await db.auth.signOut();
+}
 
   const isAdmin=data.user?.app_metadata?.is_admin===true ||
                 data.user?.app_metadata?.is_admin==="true";
